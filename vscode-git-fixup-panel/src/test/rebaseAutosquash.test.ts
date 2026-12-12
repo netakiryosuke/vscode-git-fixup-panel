@@ -1,5 +1,8 @@
+import { readFile } from 'fs/promises';
 import * as assert from 'assert';
 import * as vscode from 'vscode';
+import { Status } from '../types/git';
+import { fixupCommand } from '../commands/fixup';
 import { rebaseAutosquashCommand } from '../commands/rebaseAutosquash';
 import { CommitEntry } from '../git/repository';
 import { commitAll, createTestRepository, runGit, TestRepository, writeFile } from './gitTestUtils';
@@ -13,6 +16,7 @@ suite('Rebase Autosquash Command Test Suite', function () {
 	const originalGetRepository = gitRepository.getRepository;
 	const originalPickRebaseCommit = commitPicker.pickRebaseCommit;
 	const originalWarning = vscode.window.showWarningMessage;
+	const originalShowTextDocument = vscode.window.showTextDocument;
 	const originalInformation = vscode.window.showInformationMessage;
 	const originalError = vscode.window.showErrorMessage;
 	let repo: TestRepository;
@@ -79,6 +83,7 @@ suite('Rebase Autosquash Command Test Suite', function () {
 			gitRepository.getRepository = originalGetRepository;
 			commitPicker.pickRebaseCommit = originalPickRebaseCommit;
 			vscode.window.showWarningMessage = originalWarning;
+			vscode.window.showTextDocument = originalShowTextDocument;
 			vscode.window.showInformationMessage = originalInformation;
 			vscode.window.showErrorMessage = originalError;
 			await repo?.dispose();
@@ -99,6 +104,81 @@ suite('Rebase Autosquash Command Test Suite', function () {
 		assert.deepStrictEqual(information, ['Autosquash rebase completed.']);
 		assert.deepStrictEqual((await runGit(repo.path, ['log', '--format=%s'])).trim().split('\n'), ['target', 'root']);
 		assert.strictEqual(await runGit(repo.path, ['show', 'HEAD:example.txt']), 'fixed\n');
+	});
+
+	test('offers autostash after a partial fixup and restores the unstaged edit', async () => {
+		await writeFile(repo.path, 'example.txt', 'staged\n');
+		await runGit(repo.path, ['add', 'example.txt']);
+		await writeFile(repo.path, 'example.txt', 'local\n');
+		const repository = gitRepository.getRepository()!;
+		const uri = vscode.Uri.file(`${repo.path}/example.txt`);
+		const change = { uri, originalUri: uri, renameUri: undefined };
+		repository.state.indexChanges.push({ ...change, status: Status.INDEX_MODIFIED });
+		repository.state.workingTreeChanges.push({ ...change, status: Status.MODIFIED });
+		gitRepository.getRepository = () => repository;
+		const originalQuickPick = vscode.window.showQuickPick;
+		try {
+			vscode.window.showQuickPick = (async () => target) as unknown as typeof originalQuickPick;
+			vscode.window.showWarningMessage = (async (message: string) => {
+				warnings.push(message);
+				return 'Rebase now';
+			}) as typeof originalWarning;
+			await fixupCommand();
+		} finally {
+			vscode.window.showQuickPick = originalQuickPick;
+		}
+
+		assert.deepStrictEqual(errors, []);
+		assert.strictEqual(warnings.length, 1);
+		assert.match(warnings[0], /temporarily stash/);
+		assert.strictEqual(information.at(-1), 'Autosquash rebase completed.');
+		assert.strictEqual(await runGit(repo.path, ['show', 'HEAD:example.txt']), 'staged\n');
+		assert.strictEqual(await readFile(uri.fsPath, 'utf8'), 'local\n');
+	});
+
+	test('restores tracked edits and leaves untracked files alone', async () => {
+		await writeFile(repo.path, 'example.txt', 'local\n');
+		await writeFile(repo.path, 'untracked.txt', 'untouched\n');
+		assert.ok(await gitRepository.hasTrackedChanges(repo.path));
+		resolveSelection(target);
+		await rebaseAutosquashCommand();
+
+		assert.deepStrictEqual(information, ['Autosquash rebase completed.']);
+		assert.deepStrictEqual(warnings, []);
+		assert.strictEqual(await readFile(`${repo.path}/example.txt`, 'utf8'), 'local\n');
+		assert.strictEqual(await readFile(`${repo.path}/untracked.txt`, 'utf8'), 'untouched\n');
+		assert.strictEqual(await runGit(repo.path, ['stash', 'list']), '');
+	});
+
+	test('opens autostash conflicts from the warning without offering abort', async () => {
+		await writeFile(repo.path, 'example.txt', 'second\n');
+		await commitAll(repo.path, 'second');
+		await writeFile(repo.path, 'example.txt', 'fixed\n');
+		await runGit(repo.path, ['add', 'example.txt']);
+		await gitRepository.runGitFixup(target.sha, repo.path);
+		await writeFile(repo.path, 'example.txt', 'local\n');
+		vscode.window.showWarningMessage = (async (message: string, ...actions: unknown[]) => {
+			warnings.push(message);
+			assert.deepStrictEqual(actions, ['Show Conflicts']);
+			return 'Show Conflicts';
+		}) as typeof originalWarning;
+		const opened: { uri: string; options: vscode.TextDocumentShowOptions }[] = [];
+		vscode.window.showTextDocument = (async (uri: vscode.Uri, options: vscode.TextDocumentShowOptions) => {
+			// Windows のドライブ文字の大小を正規化した URI で比較する
+			opened.push({ uri: uri.toString(), options });
+		}) as unknown as typeof originalShowTextDocument;
+		resolveSelection(target);
+		await rebaseAutosquashCommand();
+
+		assert.deepStrictEqual(information, []);
+		assert.deepStrictEqual(errors, []);
+		assert.strictEqual(warnings.length, 1);
+		assert.match(warnings[0], /Restoring local changes caused conflicts/);
+		const expectedUri = vscode.Uri.joinPath(vscode.Uri.file(repo.path), 'example.txt');
+		assert.deepStrictEqual(opened, [{ uri: expectedUri.toString(), options: { preview: false } }]);
+		assert.deepStrictEqual(await gitRepository.getConflictFiles(repo.path), ['example.txt']);
+		assert.strictEqual(await runGit(repo.path, ['show', 'HEAD:example.txt']), 'second\n');
+		assert.strictEqual(await runGit(repo.path, ['show', 'stash:example.txt']), 'local\n');
 	});
 
 	test('leaves history untouched when the picker is cancelled', async () => {

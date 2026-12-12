@@ -7,6 +7,7 @@ const PICKER_PLACEHOLDER = 'Press Enter to rebase from the selected commit (incl
 export function pickRebaseCommit(
 	commits: readonly CommitEntry[],
 	suggested: CommitEntry | undefined,
+	hasStagedChanges = false,
 ): Promise<CommitEntry | undefined> {
 	return new Promise(resolve => {
 		const picker = vscode.window.createQuickPick<CommitEntry>();
@@ -17,7 +18,9 @@ export function pickRebaseCommit(
 			active = suggested;
 		}
 		picker.items = items;
-		picker.title = PICKER_TITLE;
+		picker.title = hasStagedChanges
+			? `${PICKER_TITLE} — Autostash may restore staged changes as unstaged`
+			: PICKER_TITLE;
 		picker.placeholder = PICKER_PLACEHOLDER;
 		picker.matchOnDescription = true;
 		picker.activeItems = active ? [active] : items.slice(0, 1);

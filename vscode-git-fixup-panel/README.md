@@ -7,7 +7,7 @@
 Git Fixup Panel adds two focused commands to your Source Control panel:
 
 1. **Create Fixup Commit** — stage your changes, pick the commit to amend, and the extension runs `git commit --fixup` for you. Optionally kick off an autosquash rebase on the spot.
-2. **Rebase Autosquash** — run `git rebase -i --autosquash` non-interactively against any commit in your recent history, with no editor window interrupting your flow.
+2. **Rebase Autosquash** — run `git rebase -i --autosquash --autostash` non-interactively against any commit in your recent history, with no editor window interrupting your flow.
 
 Both commands are accessible from the Source Control panel title bar buttons and the Command Palette.
 
@@ -21,7 +21,9 @@ Stage your changes, then pick which commit to fix up from a quick-pick list of y
 
 ### Rebase Autosquash
 
-Select a base commit and the extension runs `git rebase -i --autosquash <sha>^` without opening an editor. All pending `fixup!` and `squash!` commits are folded in automatically.
+Select a base commit and the extension runs `git rebase -i --autosquash --autostash <sha>^` without opening an editor. All pending `fixup!` and `squash!` commits are folded in automatically.
+
+For both post-fixup and standalone rebases, Git temporarily stashes tracked changes and restores them afterward. Untracked files stay in place. Staged changes may return unstaged. If restoration causes conflicts, the completed rebase remains in place and Git keeps the stash. Choose **Show Conflicts** in the warning to open the affected files.
 
 The picker checks the most recent 20 commits for `fixup!` / `squash!` messages. When every target can be identified by an exact, unique subject match in a linear history, the oldest target commit is highlighted initially. Targets can be older than 20 commits; an inferred target outside the normal list is added as one extra item. You can select another commit or press Esc to cancel. Accepting a commit starts the rebase immediately, with no additional confirmation dialog. The separate prompt after Create Fixup Commit is still controlled by `vscode-git-fixup-panel.promptRebaseAfterFixup`.
 
@@ -46,7 +48,7 @@ Both commands appear as icon buttons in the Source Control panel title bar so yo
 
 ### Rebase Autosquash
 
-1. Make sure your working tree is clean (no uncommitted changes, no merge in progress).
+1. Resolve any outstanding merge conflicts.
 2. Click the **fold icon** ($(fold)) in the Source Control panel title bar, or run **Git Fixup: Rebase Autosquash** from the Command Palette.
 3. Review the suggested commit, if available, or choose another base commit. Press Enter to start the rebase from that commit (inclusive) up to `HEAD`, or press Esc to cancel.
 4. The rebase starts without an additional confirmation dialog or an interactive editor.

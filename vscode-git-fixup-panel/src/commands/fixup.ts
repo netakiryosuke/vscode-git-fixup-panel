@@ -6,10 +6,10 @@ import {
 	runGitFixup,
 	runGitAddAll,
 	runGitRestoreStaged,
-	runAutosquash,
+	hasTrackedChanges,
 } from '../git/repository';
 import { shouldPromptRebaseAfterFixup } from '../configuration';
-import { handleAutosquashError } from './handleAutosquashError';
+import { executeAutosquash } from './autosquash';
 
 const REBASE_BUTTON = 'Rebase now';
 
@@ -100,24 +100,19 @@ export async function fixupCommand(): Promise<void> {
 		return;
 	}
 
+	const hasChanges = await hasTrackedChanges(repoPath).catch(() => true);
+	const notice = hasChanges ? ' Git will temporarily stash tracked changes and restore them after rebasing.' : '';
 	const answer = await vscode.window.showWarningMessage(
-		`Run autosquash rebase now? (${selected.description}^..HEAD: ${selected.label})`,
+		`Run autosquash rebase now? (${selected.description}^..HEAD: ${selected.label})${notice}`,
 		REBASE_BUTTON,
 		'Later'
 	);
 
 	if (answer === REBASE_BUTTON) {
-		if (repo.state.workingTreeChanges.length > 0 || repo.state.mergeChanges.length > 0) {
-			vscode.window.showWarningMessage(
-				'Working tree has changes or unresolved merge conflicts. Commit or stash your changes and resolve the merge before rebasing.'
-			);
+		if (repo.state.mergeChanges.length > 0) {
+			vscode.window.showWarningMessage('Resolve merge conflicts before rebasing.');
 			return;
 		}
-		try {
-			await runAutosquash(selected.sha, repoPath);
-			vscode.window.showInformationMessage('Autosquash rebase completed.');
-		} catch (err) {
-			await handleAutosquashError(err, repoPath);
-		}
+		await executeAutosquash(selected.sha, repoPath);
 	}
 }
