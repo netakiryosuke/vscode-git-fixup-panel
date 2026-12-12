@@ -16,6 +16,7 @@ suite('Rebase Autosquash Command Test Suite', function () {
 	const originalGetRepository = gitRepository.getRepository;
 	const originalPickRebaseCommit = commitPicker.pickRebaseCommit;
 	const originalWarning = vscode.window.showWarningMessage;
+	const originalShowTextDocument = vscode.window.showTextDocument;
 	const originalInformation = vscode.window.showInformationMessage;
 	const originalError = vscode.window.showErrorMessage;
 	let repo: TestRepository;
@@ -82,6 +83,7 @@ suite('Rebase Autosquash Command Test Suite', function () {
 			gitRepository.getRepository = originalGetRepository;
 			commitPicker.pickRebaseCommit = originalPickRebaseCommit;
 			vscode.window.showWarningMessage = originalWarning;
+			vscode.window.showTextDocument = originalShowTextDocument;
 			vscode.window.showInformationMessage = originalInformation;
 			vscode.window.showErrorMessage = originalError;
 			await repo?.dispose();
@@ -148,18 +150,22 @@ suite('Rebase Autosquash Command Test Suite', function () {
 		assert.strictEqual(await runGit(repo.path, ['stash', 'list']), '');
 	});
 
-	test('warns without offering abort when autostash conflicts after a successful rebase', async () => {
+	test('opens autostash conflicts from the warning without offering abort', async () => {
 		await writeFile(repo.path, 'example.txt', 'second\n');
 		await commitAll(repo.path, 'second');
 		await writeFile(repo.path, 'example.txt', 'fixed\n');
 		await runGit(repo.path, ['add', 'example.txt']);
 		await gitRepository.runGitFixup(target.sha, repo.path);
 		await writeFile(repo.path, 'example.txt', 'local\n');
-		vscode.window.showWarningMessage = async (message: string, ...actions: unknown[]) => {
+		vscode.window.showWarningMessage = (async (message: string, ...actions: unknown[]) => {
 			warnings.push(message);
 			assert.deepStrictEqual(actions, ['Show Conflicts']);
-			return undefined;
-		};
+			return 'Show Conflicts';
+		}) as typeof originalWarning;
+		const opened: unknown[][] = [];
+		vscode.window.showTextDocument = (async (...args: unknown[]) => {
+			opened.push(args);
+		}) as unknown as typeof originalShowTextDocument;
 		resolveSelection(target);
 		await rebaseAutosquashCommand();
 
@@ -167,6 +173,7 @@ suite('Rebase Autosquash Command Test Suite', function () {
 		assert.deepStrictEqual(errors, []);
 		assert.strictEqual(warnings.length, 1);
 		assert.match(warnings[0], /Restoring local changes caused conflicts/);
+		assert.deepStrictEqual(opened, [[vscode.Uri.file(`${repo.path}/example.txt`), { preview: false }]]);
 		assert.deepStrictEqual(await gitRepository.getConflictFiles(repo.path), ['example.txt']);
 		assert.strictEqual(await runGit(repo.path, ['show', 'HEAD:example.txt']), 'second\n');
 		assert.strictEqual(await runGit(repo.path, ['show', 'stash:example.txt']), 'local\n');
