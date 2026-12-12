@@ -3,10 +3,9 @@ import {
 	getRepository,
 	getCommitLog,
 	getRootCommitSha,
-	runAutosquash,
 } from '../git/repository';
 import { inferAutosquashBase } from '../git/inferAutosquashBase';
-import { handleAutosquashError } from './handleAutosquashError';
+import { executeAutosquash } from './autosquash';
 import { pickRebaseCommit } from './pickRebaseCommit';
 
 export async function rebaseAutosquashCommand(): Promise<void> {
@@ -16,15 +15,8 @@ export async function rebaseAutosquashCommand(): Promise<void> {
 		return;
 	}
 
-	// 作業ツリー・インデックス・マージ中のいずれかに変更がある場合はrebaseを行わない
-	if (
-		repo.state.workingTreeChanges.length > 0 ||
-		repo.state.indexChanges.length > 0 ||
-		repo.state.mergeChanges.length > 0
-	) {
-		vscode.window.showWarningMessage(
-			'Working tree or index has changes, or a merge is in progress. Commit or stash your changes and complete or abort the merge before rebasing.'
-		);
+	if (repo.state.mergeChanges.length > 0) {
+		vscode.window.showWarningMessage('Resolve merge conflicts before rebasing.');
 		return;
 	}
 
@@ -57,16 +49,11 @@ export async function rebaseAutosquashCommand(): Promise<void> {
 	}
 
 	const suggested = await inferAutosquashBase(repoPath, commits);
-	const selected = await pickRebaseCommit(commitsForRebase, suggested);
+	const selected = await pickRebaseCommit(commitsForRebase, suggested, repo.state.indexChanges.length > 0);
 
 	if (!selected) {
 		return;
 	}
 
-	try {
-		await runAutosquash(selected.sha, repoPath);
-		vscode.window.showInformationMessage('Autosquash rebase completed.');
-	} catch (err) {
-		await handleAutosquashError(err, repoPath);
-	}
+	await executeAutosquash(selected.sha, repoPath);
 }

@@ -67,9 +67,15 @@ export async function runGitFixup(sha: string, cwd: string): Promise<void> {
 	await execFileAsync(getGitExecutable(), ['commit', `--fixup=${sha}`], { cwd, env: GIT_ENV });
 }
 
+export async function hasTrackedChanges(cwd: string): Promise<boolean> {
+	// fixup 直後は VS Code の状態にコミット済みの変更が残っている場合がある
+	const { stdout } = await execFileAsync(getGitExecutable(), ['status', '--porcelain', '-uno'], { cwd, env: GIT_ENV });
+	return stdout.length > 0;
+}
+
 export async function runAutosquash(sha: string, repoPath: string): Promise<void> {
 	// GIT_SEQUENCE_EDITOR でエディタを起動せず非インタラクティブに実行する
-	await execFileAsync(getGitExecutable(), ['rebase', '-i', '--autosquash', `${sha}^`], {
+	await execFileAsync(getGitExecutable(), ['rebase', '-i', '--autosquash', '--autostash', `${sha}^`], {
 		cwd: repoPath,
 		env: { ...GIT_ENV, GIT_SEQUENCE_EDITOR: ':' },
 	});
