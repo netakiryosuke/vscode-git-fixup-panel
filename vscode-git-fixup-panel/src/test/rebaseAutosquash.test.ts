@@ -162,9 +162,10 @@ suite('Rebase Autosquash Command Test Suite', function () {
 			assert.deepStrictEqual(actions, ['Show Conflicts']);
 			return 'Show Conflicts';
 		}) as typeof originalWarning;
-		const opened: unknown[][] = [];
-		vscode.window.showTextDocument = (async (...args: unknown[]) => {
-			opened.push(args);
+		const opened: { uri: string; options: vscode.TextDocumentShowOptions }[] = [];
+		vscode.window.showTextDocument = (async (uri: vscode.Uri, options: vscode.TextDocumentShowOptions) => {
+			// Windows のドライブ文字の大小を正規化した URI で比較する
+			opened.push({ uri: uri.toString(), options });
 		}) as unknown as typeof originalShowTextDocument;
 		resolveSelection(target);
 		await rebaseAutosquashCommand();
@@ -173,7 +174,8 @@ suite('Rebase Autosquash Command Test Suite', function () {
 		assert.deepStrictEqual(errors, []);
 		assert.strictEqual(warnings.length, 1);
 		assert.match(warnings[0], /Restoring local changes caused conflicts/);
-		assert.deepStrictEqual(opened, [[vscode.Uri.file(`${repo.path}/example.txt`), { preview: false }]]);
+		const expectedUri = vscode.Uri.joinPath(vscode.Uri.file(repo.path), 'example.txt');
+		assert.deepStrictEqual(opened, [{ uri: expectedUri.toString(), options: { preview: false } }]);
 		assert.deepStrictEqual(await gitRepository.getConflictFiles(repo.path), ['example.txt']);
 		assert.strictEqual(await runGit(repo.path, ['show', 'HEAD:example.txt']), 'second\n');
 		assert.strictEqual(await runGit(repo.path, ['show', 'stash:example.txt']), 'local\n');
