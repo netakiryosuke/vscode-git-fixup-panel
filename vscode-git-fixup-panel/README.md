@@ -76,6 +76,12 @@ This extension provides a setting for the post-fixup workflow and respects the b
 
 ## Release Notes
 
+### 0.4.0
+
+- **Automatic stashing during autosquash** — Whether you rebase right after creating a fixup or run **Rebase Autosquash** separately, Git now stashes tracked changes and restores them afterward. Staged changes may return unstaged.
+- **Conflicts during restoration** — If restoring your changes causes conflicts, the completed rebase stays in place and Git keeps the stash. Choose **Show Conflicts** in the warning to open the affected files.
+- **Development dependency updates** — Updated development dependencies, including the testing and packaging tools, to address known vulnerabilities.
+
 ### 0.3.0
 
 - **Autosquash base suggestions**: Rebase Autosquash now checks the most recent 20 commits for `fixup!` / `squash!` messages and preselects the oldest target when all targets can be identified uniquely. An inferred target older than the normal list is added to the picker. Ambiguous targets or a lookup timeout fall back to manual selection.
