@@ -2,6 +2,8 @@
 
 **Git の fixup コミット作成と autosquash rebase を、VS Code のソース管理パネルから GUI で操作できる拡張機能です。**
 
+**安定版 0.4.0 と Beta 版 1.0.1** はどちらも autosquash 時の自動退避に対応しています。GitLens Commit Graph 連携は Beta 版限定です。
+
 ## 概要
 
 Git Fixup Panel は、ソース管理パネルに 2 つのコマンドを追加します。
@@ -19,7 +21,7 @@ Pre-Release 版では、GitLens Commit Graph（エディタ／サイドバー）
 
 対象は、グラフで選択中のローカルリポジトリの現在の `HEAD` に含まれるコミットです。そのリポジトリが VS Code 組み込み Git 拡張でも開かれている必要があります。アクティブなエディタにかかわらず、そのリポジトリで Fixup を作成します。ステージ済み変更があればそれだけを使用し、なければ作業ツリーの全変更を自動ステージングします。Fixup 後の Rebase 確認には既存設定が適用されます。
 
-GitLens は任意で、自動インストールされません。未導入でも通常のソース管理ボタンとコマンドパレットは使用できます。この連携は安定版と分けて `release/beta` で管理します。公開後は VS Code の拡張機能ページで **Switch to Pre-Release Version** を選択して利用できます。
+GitLens は任意で、自動インストールされません。未導入でも通常のソース管理ボタンとコマンドパレットは使用できます。GitLens 連携は VS Code の拡張機能ページで **Switch to Pre-Release Version** を選択して利用できます。
 
 連携は GitLens 19.2.0 の内部的なグラフ情報形式に基づき、互換性が保証された公開 API ではありません。複数選択、未コミット／stash 行、別ブランチのコミット、別 worktree の HEAD 行、仮想リポジトリ、GitLens のツリー表示は対象外です。Git Graph と VS Code 標準グラフも今回の Beta には含みません。別 worktree で作業する場合は、その worktree をグラフのリポジトリとして開いてください。
 
@@ -86,7 +88,15 @@ Fixup 直後・単独のどちらの rebase でも、Git が追跡対象の変�
 
 ## リリースノート
 
-### 0.4.0
+### 1.0.1（Beta 版）
+
+- 安定版 0.4.0 の変更を取り込みました。GitLens Commit Graph から fixup を作成した直後も、追跡対象のファイルにほかの変更を残したまま rebase を実行できます。退避した変更は rebase 後に Git が復元します。
+
+### 1.0.0（Beta 版）
+
+- GitLens Commit Graph の右クリックメニューに **Create Fixup Commit — Git Fixup Panel (Beta)** を追加しました。直近 20 件より古いコミットも直接指定できます。
+
+### 0.4.0（安定版）
 
 - **autosquash 時の自動退避**　fixup 作成直後でも、単独で **Rebase Autosquash** を実行するときでも、Git が追跡対象の変更を自動で退避し、rebase 後に復元します。ステージ済みの変更は未ステージで戻る場合があります。
 - **復元時の競合通知**　変更の復元時に競合が発生しても、完了した rebase は維持され、退避した変更は stash に残ります。警告の **Show Conflicts** から競合ファイルを開けます。

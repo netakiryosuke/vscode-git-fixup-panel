@@ -2,6 +2,8 @@
 
 **A VS Code extension for creating fixup commits and running autosquash rebase through a GUI — right from the Source Control panel.**
 
+**Stable 0.4.0 and Beta 1.0.1** both support automatic stashing during autosquash. GitLens Commit Graph integration is available only in the pre-release version.
+
 ## What is this?
 
 Git Fixup Panel adds two focused commands to your Source Control panel:
@@ -19,7 +21,7 @@ The Pre-Release version adds an experimental **Create Fixup Commit — Git Fixup
 
 The commit must belong to the current `HEAD` history in the graph's selected local repository, which must also be open in VS Code's built-in Git extension. Changes are committed in that repository, regardless of the active editor. Existing staged changes are used as-is; when nothing is staged, all working tree changes are staged automatically. The post-fixup rebase prompt follows the existing setting.
 
-GitLens is optional and is not installed automatically. The usual Source Control buttons and Command Palette commands still work without it. This integration is maintained on `release/beta`, separately from the stable version. Once published, use **Switch to Pre-Release Version** in the extension's VS Code page to try it.
+GitLens is optional and is not installed automatically. The usual Source Control buttons and Command Palette commands still work without it. To try the integration, select **Switch to Pre-Release Version** on the extension’s page in VS Code.
 
 The adapter follows GitLens 19.2.0's internal graph context format, not a guaranteed public API. Multiple selections, uncommitted/stash rows, other-branch commits, secondary worktree HEAD rows, virtual repositories, and GitLens tree views are not supported. Git Graph and VS Code's built-in graph are not covered by this Beta. To work in another worktree, open it as the graph's repository.
 
@@ -86,7 +88,15 @@ This extension provides a setting for the post-fixup workflow and respects the b
 
 ## Release Notes
 
-### 0.4.0
+### 1.0.1 (Beta)
+
+- Includes the changes from stable 0.4.0. After creating a fixup from GitLens Commit Graph, you can now rebase immediately while keeping other tracked edits. Git restores those edits after the rebase.
+
+### 1.0.0 (Beta)
+
+- Added **Create Fixup Commit — Git Fixup Panel (Beta)** to the GitLens Commit Graph context menu. Right-click a commit to target it directly, even if it falls outside the 20 most recent commits.
+
+### 0.4.0 (Stable)
 
 - **Automatic stashing during autosquash** — Whether you rebase right after creating a fixup or run **Rebase Autosquash** separately, Git now stashes tracked changes and restores them afterward. Staged changes may return unstaged.
 - **Conflicts during restoration** — If restoring your changes causes conflicts, the completed rebase stays in place and Git keeps the stash. Choose **Show Conflicts** in the warning to open the affected files.
